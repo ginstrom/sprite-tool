@@ -399,3 +399,58 @@ def test_a51_anim_usage_errors_exit_2(root, capsys, arguments, message):
     captured = capsys.readouterr()
     assert (captured.out, captured.err) == ("", message)
     assert not (root / ".preview").exists()
+
+
+def test_transparent_gif_clears_old_pixels_and_opens_only_gif(root, monkeypatch):
+    loaded(root, {"hero.sprite.toml": HERO})
+    opened = []
+    monkeypatch.setattr("sprite_tool.cli._open_preview", opened.append)
+    assert main(["preview", "hero", "--anim", "idle", "--transparent", "--open"]) == 0
+    path = root / ".preview/hero.anim-idle.transparent.gif"
+    assert opened == [path]
+    assert gif(path) == ([500, 150], 0)
+    with Image.open(path) as image:
+        assert image.convert("RGBA").getpixel((2, 2)) == BLACK
+        image.seek(1)
+        assert image.convert("RGBA").getpixel((2, 2))[3] == 0
+        assert image.convert("RGBA").getpixel((2, 7)) == WHITE
+
+
+def test_transparent_requires_animation_and_at_most_one_tint(root):
+    loaded(root, {"hero.sprite.toml": HERO})
+    assert main(["preview", "hero", "--transparent"]) == 2
+    assert main(["preview", "hero", "--anim", "idle", "--transparent", "--tint", "r,w"]) == 2
+
+
+@pytest.mark.parametrize("transparent", [True, False])
+def test_square_gif_pads_without_stretching(root, transparent):
+    loaded(root, {"hero.sprite.toml": HERO})
+    flags = ["--transparent"] if transparent else []
+    assert main(["preview", "hero", "--anim", "idle", "--size", "16", *flags]) == 0
+    path = next((root / ".preview").glob("*.16px.gif"))
+    assert gif(path) == ([500, 150], 0)
+    with Image.open(path) as image:
+        frame = image.convert("RGBA")
+        assert frame.size == (16, 16)
+        assert frame.getpixel((0, 1)) == ((0, 0, 0, 0) if transparent else BACKGROUND)
+        assert frame.getpixel((0, 2)) == BLACK
+        assert frame.getpixel((7, 9)) == BLACK
+
+
+def test_gif_budget_warns_without_changing_path_output(root, capsys):
+    loaded(root, {"hero.sprite.toml": HERO})
+    args = ["preview", "hero", "--anim", "idle", "--size", "512", "--max-kib"]
+    assert main([*args, "1"]) == 0
+    small = capsys.readouterr()
+    assert "hero.anim-idle.512px.gif" in small.err
+    assert "exceeds 1 KiB" in small.err
+    assert main([*args, "128"]) == 0
+    large = capsys.readouterr()
+    assert large.out == small.out
+    assert large.err == ""
+
+
+@pytest.mark.parametrize("flags", [["--size", "128"], ["--max-kib", "1"], ["--anim", "idle", "--size", "8", "--scale", "2"]])
+def test_gif_option_errors(root, flags):
+    loaded(root, {"hero.sprite.toml": HERO})
+    assert main(["preview", "hero", *flags]) == 2

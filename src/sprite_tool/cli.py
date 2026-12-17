@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import subprocess
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from importlib import resources
@@ -359,6 +360,11 @@ def _preview(args: argparse.Namespace) -> int:
         # A grid at 2x or 3x cannot be read.
         return _usage_error(f"--scale {DISPLAY_SCALE} cannot be used with --grid")
     ids = list(dict.fromkeys(args.ids))
+    for flag, value in (("--transparent", args.transparent), ("--size", args.size), ("--max-kib", args.max_kib)):
+        if value and args.anim is None:
+            return _usage_error(f"{flag} needs --anim")
+    if args.size and args.scale:
+        return _usage_error("--size cannot be used with --scale")
     if args.anim is not None:
         for flag, given in (("--grid", args.grid), ("--on", args.on), ("--sheet", args.sheet)):
             if given:
@@ -382,6 +388,8 @@ def _preview(args: argparse.Namespace) -> int:
         given = _tints(args.tint, args.tint_mode or "multiply", project)
         if isinstance(given, str):
             return _usage_error(given)
+        if args.transparent and len(given) > 1:
+            return _usage_error("--transparent accepts only one tint")
         tint_part = _tint_part(given)
 
     def tints_of(name: str) -> list[Tint | None]:
@@ -425,7 +433,14 @@ def _preview(args: argparse.Namespace) -> int:
                 )
             )
             tints = tints_of(name)
-            if tints:
+            if args.size:
+                scale = 1
+            if args.transparent:
+                frames = preview_module.anim_frames(
+                    project, sprite, anim, base, scale, args.points, given[0] if given else None,
+                    transparent=True,
+                )
+            elif tints:
                 frames = preview_module.anim_panels(
                     project,
                     [
@@ -438,7 +453,12 @@ def _preview(args: argparse.Namespace) -> int:
                 )
             else:
                 frames = preview_module.anim_frames(project, sprite, anim, base, scale, args.points)
-            gifs[f"{name}.anim-{args.anim}{tint_part}.gif"] = (frames, anim.loop)
+            suffix = ".transparent" if args.transparent else ""
+            if args.size:
+                background = None if args.transparent else project.preview.background
+                frames = preview_module.square_frames(frames, args.size, background)
+                suffix += f".{args.size}px"
+            gifs[f"{name}.anim-{args.anim}{tint_part}{suffix}.gif"] = (frames, anim.loop)
         images[f"{stem}.anim-{args.anim}{tint_part}"] = preview_module.stack(project, strips)
     elif ids:
         if args.on:
@@ -483,12 +503,32 @@ def _preview(args: argparse.Namespace) -> int:
         for name, image in images.items():
             image.save(directory / f"{name}.png")
         for name, (frames, loop) in gifs.items():
-            preview_module.save_gif(directory / name, frames, loop)
+            path = directory / name
+            preview_module.save_gif(path, frames, loop, transparent=args.transparent)
+            if args.max_kib and (size := path.stat().st_size) > args.max_kib * 1024:
+                print(
+                    f"warning: {_from_cwd(path, project.root)} is {size} bytes, exceeds {args.max_kib} KiB",
+                    file=sys.stderr,
+                )
     except OSError as exc:
         return _usage_error(f"cannot write preview: {exc}")
     for name in [*(f"{name}.png" for name in images), *gifs]:
         print(_from_cwd(directory / name, project.root))
+    if args.open:
+        try:
+            for filename in gifs or [f"{name}.png" for name in images]:
+                _open_preview(directory / filename)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            return _usage_error(f"cannot open preview: {exc}")
     return EXIT_OK
+
+
+def _open_preview(path: Path) -> None:
+    if sys.platform == "win32":
+        os.startfile(path)
+    else:
+        command = "open" if sys.platform == "darwin" else "xdg-open"
+        subprocess.run([command, path], check=True, capture_output=True)
 
 
 def _tints(text: str, mode: str, project: Project) -> list[Tint | None] | str:
@@ -667,6 +707,19 @@ def build_parser() -> argparse.ArgumentParser:
         metavar=f"N|{DISPLAY_SCALE}",
         help=f"upscale factor (default: [preview] scale), or `{DISPLAY_SCALE}` for game size only: "
         "each sprite at its class's display_scale",
+    )
+    preview.add_argument(
+        "--size", type=_positive_int, metavar="N",
+        help="fit each GIF into an N by N pixel square with padding (requires --anim, excludes --scale)",
+    )
+    preview.add_argument(
+        "--max-kib", type=_positive_int, metavar="N",
+        help="warn when a GIF exceeds N KiB (requires --anim)",
+    )
+    preview.add_argument("--open", action="store_true", help="open the GIFs or static PNGs in the default viewer")
+    preview.add_argument(
+        "--transparent", action="store_true",
+        help="with --anim, keep the GIF background transparent (one sprite per GIF, no tint panels)",
     )
     preview.add_argument("--grid", action="store_true", help="draw a pixel grid; writes <ids>.grid.png, not <ids>.plain.png")
     preview.add_argument(

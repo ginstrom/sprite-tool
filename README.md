@@ -142,7 +142,7 @@ the current directory.
 | `sprite guide` | Print the format reference, palette and canvas classes. |
 | `sprite new <id> --canvas <class> [--dir <subdir>] [--runs]` | Write a blank sprite file: a grid of dots, or with `--runs` a runs table to fill in. |
 | `sprite check [<file>...] [--canvas <class>]` | Check every sprite file, or the given sprite files and PNGs. |
-| `sprite preview [<id>...] [--grid] [--scale N\|display] [--on <tile-id>] [--sheet] [--anim <name>] [--points] [--tint <colour>,... [--tint-mode fill]]` | Write a preview PNG to `.preview/` (see below). With no id, a contact sheet of every sprite. With `--anim`, an animation as a strip and a GIF. `--points` marks named points. `--tint` draws each sprite under each colour. |
+| `sprite preview [<id>...] [--grid] [--scale N\|display] [--on <tile-id>] [--sheet] [--anim <name> [--transparent] [--size N] [--max-kib K]] [--open] [--points] [--tint <colour>,... [--tint-mode fill]]` | Write a preview PNG to `.preview/` (see below). With no id, a contact sheet of every sprite. With `--anim`, an animation as a strip and a GIF. `--points` marks named points. `--tint` draws each sprite under each colour. |
 | `sprite show <id>... [--frame <name>]... [--all] [--diff [<frame>]]` | Print a sprite's finished grid as text (see below), or with `--diff` only the rows one frame changes. Writes no file. |
 | `sprite build [--check] [--adopt [<id>...]]` | Check everything, then write every export target. |
 | `sprite import <png> --canvas <class> [--id <id>] [--scale N] [--snap]` | Write a sprite file from a PNG. |
@@ -329,6 +329,21 @@ frame's name and length under it, which is the form an agent can read. The
 GIF plays it, one file per id, for a person to watch. GIF counts time in
 hundredths of a second, so lengths are rounded to 10 ms and none is under
 20 ms.
+
+For a transparent emoji from a 64×64 sprite, run
+`sprite preview meshi --anim nom --size 128 --transparent --max-kib 128 --open`.
+This writes a 128×128 `.preview/meshi.anim-nom.transparent.128px.gif` and opens
+it in your default viewer. GIF pixels with alpha below 128 become transparent.
+The rest become opaque. The GIF uses the original colours unless you supply
+a single `--tint`. The PNG strip still shows the usual background and panels.
+With static previews, `--open` opens the PNGs.
+
+`--size N` fits each GIF into an N×N square using nearest-neighbour sampling.
+It centres rectangular artwork with transparent padding or the preview
+background. The strip keeps its configured scale. Choose either `--size` or
+`--scale`. For crisp pixels, use a multiple of the longer canvas dimension.
+`--max-kib K` checks each saved GIF against a budget of K × 1024 bytes.
+An oversized file produces a warning on stderr and still succeeds.
 
 `--tint <colour>[,<colour>...]` draws each sprite once per colour, left to
 right, each panel labelled with its colour. A colour is `#rrggbb`,

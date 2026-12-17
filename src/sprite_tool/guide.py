@@ -111,16 +111,16 @@ sprite show <id>... [--frame <name>] [--all]        print the finished grid as t
                                                     column numbers; the default frame unless told
 sprite show <id> --frame <name> --diff [<other>]    only the rows that differ from its from frame
                                                     (or <other>), with ^ under each change
-sprite preview <id>... [--grid] [--points]          write one image of those sprites and print its
-                                                    path; it is drawn even with outline problems;
+sprite preview <id>... [--grid] [--points]          print the image path even with outline problems;
                                                     --grid labels every 4th row and column;
                                                     --points marks named points in magenta
 sprite preview <id> --on <other-id>                 the sprite standing on another, as in the game
-sprite preview <id>... --anim <name>                the animation's frames in play order with their
+sprite preview <id>... --anim <name> [--transparent] frames in play order with their
                                                     lengths, and a GIF that plays it for each id
+                   [--size N] [--max-kib K]         square GIF of N pixels per side, warn over K KiB
 sprite preview <id>... --tint <colour>,...          each sprite tinted by each colour, side by side:
                                                     #rrggbb, a palette key or none; --tint-mode fill
-sprite preview                                      contact sheet of every sprite
+sprite preview [--open]                             contact sheet of all sprites. --open shows it
 sprite import <png> --canvas <class> [--snap]       write a sprite file from a PNG
 sprite build                                        check everything, then write the game's files
 sprite build --adopt [<id>...]                      also take over files already in an export

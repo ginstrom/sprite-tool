@@ -258,18 +258,20 @@ def anim_frames(
     scale: int,
     points: bool = False,
     tint: Tint | None = None,
+    *,
+    transparent: bool = False,
 ) -> list[tuple[Image.Image, int]]:
     """A tile and its length in ms for each entry of `anim`, in play order.
 
-    A tile is the frame on the preview background, `scale` times larger, a
+    A tile is the frame on the preview background unless transparent, `scale` times larger, a
     layer's over the frame of `base` with the same name. `points`: mark them.
     `tint`: the sprite's pixels are drawn under it.
     """
     frames = {frame.name: frame for frame in sprite.frames}
-    tiles = {
-        name: _frame_tile(project, drawn(project, sprite, frames[name], base, points, tint), scale, False)
-        for name in dict.fromkeys(anim.frames)
-    }
+    tiles = {}
+    for name in dict.fromkeys(anim.frames):
+        art = drawn(project, sprite, frames[name], base, points, tint)
+        tiles[name] = _enlarge(art, scale) if transparent else _frame_tile(project, art, scale, False)
     return [(tiles[name], ms) for name, ms in zip(anim.frames, anim.durations)]
 
 
@@ -325,15 +327,44 @@ def gif_ms(ms: int) -> int:
     return max(GIF_MIN_MS, (ms + GIF_TICK_MS // 2) // GIF_TICK_MS * GIF_TICK_MS)
 
 
-def save_gif(path: Path, frames: Sequence[tuple[Image.Image, int]], loop: bool) -> None:
+def square_frames(
+    frames: Sequence[tuple[Image.Image, int]], size: int, background: tuple[int, ...] | None
+) -> list[tuple[Image.Image, int]]:
+    """Fit each GIF frame to the same square without stretching the artwork."""
+    result = []
+    for tile, ms in frames:
+        factor = size / max(tile.size)
+        width, height = (max(1, round(side * factor)) for side in tile.size)
+        square = Image.new("RGBA", (size, size), background)
+        resized = tile.resize((width, height), Image.Resampling.NEAREST)
+        square.paste(resized, ((size - width) // 2, (size - height) // 2))
+        result.append((square, ms))
+    return result
+
+
+def _gif_tile(tile: Image.Image) -> Image.Image:
+    # Reserve index 0 for both transparency and the disposal background.
+    indexed = tile.convert("RGB").quantize(colors=255)
+    palette = indexed.getpalette()
+    shifted = indexed.point([min(i + 1, 255) for i in range(256)])
+    shifted.putpalette([0, 0, 0] + palette[:765])
+    shifted.paste(0, mask=tile.getchannel("A").point(lambda alpha: 255 if alpha < 128 else 0))
+    return shifted
+
+
+def save_gif(
+    path: Path, frames: Sequence[tuple[Image.Image, int]], loop: bool, *, transparent: bool = False
+) -> None:
     """Write `frames`, tiles and their lengths in ms, as an animated GIF that
     loops forever or plays once.
 
     Pillow writes a tile equal to the one before it as more time on that one,
     so a repeated frame plays the same and is not a frame of its own.
     """
-    tiles = [tile.convert("RGB") for tile, _ in frames]
+    tiles = [_gif_tile(tile) if transparent else tile.convert("RGB") for tile, _ in frames]
     options: dict[str, object] = {"loop": 0} if loop else {}
+    if transparent:
+        options.update(transparency=0, disposal=2, optimize=False)
     tiles[0].save(
         path,
         format="GIF",
