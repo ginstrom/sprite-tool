@@ -53,22 +53,22 @@ With [uv](https://docs.astral.sh/uv/), which fetches Python 3.11 or later if
 it is missing:
 
 ```sh
-uv tool install git+https://github.com/ginstrom/sprite-tool@v0.7.0
-sprite --version         # sprite 0.7.0
+uv tool install git+https://github.com/ginstrom/sprite-tool@v0.8.0
+sprite --version         # sprite 0.8.0
 ```
 
 Name a tag, as above, so that everyone on a game builds the same files; leave
-`@v0.7.0` off to follow `main`. To move to a newer release, run the command
+`@v0.8.0` off to follow `main`. To move to a newer release, run the command
 again with the new tag and `--force`. The tool is not on PyPI.
 
 Other ways to run it:
 
 ```sh
 # without installing, for example in CI
-uvx --from git+https://github.com/ginstrom/sprite-tool@v0.7.0 sprite build --check
+uvx --from git+https://github.com/ginstrom/sprite-tool@v0.8.0 sprite build --check
 
 # with pipx
-pipx install git+https://github.com/ginstrom/sprite-tool@v0.7.0
+pipx install git+https://github.com/ginstrom/sprite-tool@v0.8.0
 ```
 
 Install it as a tool, as above, and not as a dependency of a Python game. It
@@ -103,7 +103,7 @@ sprite init art          # the art project, in a directory of the game repositor
 
   ```yaml
   - uses: astral-sh/setup-uv@v6
-  - run: uvx --from git+https://github.com/ginstrom/sprite-tool@v0.7.0 sprite build --check --project art
+  - run: uvx --from git+https://github.com/ginstrom/sprite-tool@v0.8.0 sprite build --check --project art
   ```
 
 ## Quick start
@@ -621,6 +621,13 @@ the same bytes and draws the same previews, so `sprite build --check` stays
 clean after moving the pin to `v0.7.0`. `W010` is reported only for sprites
 that declare tints. A sprite file that uses `tints` is an error on 0.6.0, so
 everyone working on the game needs the new version.
+
+## Upgrading from 0.7.0
+
+Update the install pin to `v0.8.0`. Existing projects and exports need no
+changes. The new `sprite preview` options are all opt-in. Use `--open` to
+view previews, or add `--transparent`, `--size` and `--max-kib` to `--anim`
+to prepare a GIF for upload.
 
 ## More
 
