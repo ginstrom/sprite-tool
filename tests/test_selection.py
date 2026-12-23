@@ -163,7 +163,7 @@ def edit_config(root: Path, old: str, new: str) -> None:
 
 def test_a36_canvases_on_one_target_leaves_the_others_whole(demo, capsys):
     edit_config(demo, 'out = "out/phaser"\n', 'out = "out/phaser"\ncanvases = ["unit"]\n')
-    assert build(capsys) == (0, ["built: 8 sprites, 14 frames, 3 targets"])
+    assert build(capsys) == (0, ["built: 8 sprites, 14 frames, 4 targets"])
     assert atlas_ids(demo) == {"goblin", "slime", "warrior", "warrior_red"}
     assert frames_ids(demo) == ["arrow", "goblin", "ground_light", "orb", "slime", "spark", "warrior", "warrior_red"]
     assert (demo / "out" / "godot" / "ground_light.tres").is_file()

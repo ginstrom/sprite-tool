@@ -20,7 +20,9 @@ Release 0.5 amended it once more:
 (named points, the `effect` class, `mirror`, `show --diff` and a layer's
 `rest = true`). Release 0.7 amended it again:
 [docs/designs/tints.md](docs/designs/tints.md) (`preview --tint`, a sprite's
-declared `tints` and their export, E110 and W010).
+declared `tints` and their export, E110 and W010). Release 0.9 amended it again:
+[docs/designs/tiled-export.md](docs/designs/tiled-export.md) (the `tiled`
+target, its lock file of tile numbers, and E111).
 
 ## Commands
 
@@ -57,7 +59,8 @@ Everything runs through `uv`.
   files. Iterate in sorted order; write no timestamps, absolute paths or tool
   version into generated files. Previews are exempt.
 - **Safe writes.** Export files are only created, overwritten or deleted
-  through the manifest.
+  through the manifest. A `tiled` target's lock file is a source, written by
+  `tilelock.write` alone.
 
 ## Releases
 
@@ -72,7 +75,7 @@ so a release is a tag:
 
 ## Golden files
 
-`tests/golden/{frames,phaser,godot}/` is the committed output of
+`tests/golden/{frames,phaser,godot,tiled}/` is the committed output of
 `sprite build` on `examples/demo`, manifests included. `tests/test_golden.py`
 fails when a fresh build of the demo differs from it by a byte.
 
@@ -145,6 +148,9 @@ fails when a fresh build of the demo differs from it by a byte.
   `export/godot.py` is the Godot target (sheet, a `SpriteFrames` `.tres` per
   sprite, JSON index). `tests/test_export_godot.py` loads the export in
   headless Godot when `godot` is on `PATH`, and skips that test otherwise.
+- `src/sprite_tool/tilelock.py`: the lock file of a `tiled` target. `assign` is
+  the rule for tile numbers; `cli._numbered` puts them on the target before
+  `export/tiled.py` draws the grid.
 - `src/sprite_tool/preview.py`: the images `sprite preview` writes
   (`sprite_preview`, `on_tile`, `contact_sheet`, and `stack` for several
   sprites in one image; `anim_strip`, `anim_frames` and `save_gif` for

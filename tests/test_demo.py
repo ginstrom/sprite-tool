@@ -21,6 +21,7 @@ def test_demo_project_has_the_sprites_later_steps_rely_on():
         ("frames", DEMO / "out" / "frames", "sprites", None),
         ("phaser", DEMO / "out" / "phaser", "atlas", None),
         ("godot", DEMO / "out" / "godot", "atlas", "res://sprites"),
+        ("tiled", DEMO / "out" / "tiled", "demo", None),
     ]
     assert len(project.palette) == 16
     sprites, problems = spritefile.load_all(project)

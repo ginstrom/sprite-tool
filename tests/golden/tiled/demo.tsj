@@ -1,0 +1,14 @@
+{
+  "columns": 8,
+  "image": "demo.png",
+  "imageheight": 64,
+  "imagewidth": 128,
+  "margin": 0,
+  "name": "demo",
+  "spacing": 0,
+  "tilecount": 32,
+  "tileheight": 16,
+  "tilewidth": 16,
+  "type": "tileset",
+  "version": "1.10"
+}

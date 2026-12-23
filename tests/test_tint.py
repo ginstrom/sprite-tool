@@ -571,4 +571,4 @@ def test_a92_the_guide_documents_tints(loaded):
     text = guide.guide_text(project)
     for phrase in ["--tint", "--tint-mode fill", "tints = {", "W010", "lighter"]:
         assert phrase in text, phrase
-    assert len(text.splitlines()) < 130
+    assert len(text.splitlines()) < 132

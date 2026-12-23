@@ -8,16 +8,17 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import replace
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from . import __version__, check, importer, manifest, render, spritefile, textview
+from . import __version__, check, importer, manifest, render, spritefile, textview, tilelock
 from . import preview as preview_module
 from . import guide as guide_module
 from . import project as project_module
 from .export import EXPORTERS, select
-from .model import TINT_MODES, Problem, Project, Sprite, Tint, format_problem, hex_colour
+from .model import TINT_MODES, ExportTarget, Problem, Project, Sprite, Tint, format_problem, hex_colour
 from .project import CONFIG_NAME, ConfigError
 
 EXIT_OK = 0
@@ -257,6 +258,14 @@ def _check(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _numbered(target: ExportTarget, sprites: Sequence[Sprite]) -> ExportTarget:
+    """A `tiled` target with the numbers of its tiles; any other target as it is."""
+    if target.type != "tiled":
+        return target
+    keys = tilelock.tile_keys(sprites, target.tile)
+    return replace(target, numbers=tilelock.assign(tilelock.read(target) or (), keys))
+
+
 def _build(args: argparse.Namespace) -> int:
     project, sprites, problems = load_checked(args)
     for target in project.exports:
@@ -284,10 +293,17 @@ def _build(args: argparse.Namespace) -> int:
                 return _usage_error(f"unknown sprite id {name!r} (sprites: {', '.join(built) or 'none'})")
     # Nothing is written until every directory has passed its checks.
     images = render.render_all(sprites, project.palette)
+    targets = [_numbered(target, chosen) for target, chosen in zip(project.exports, selected)]
+    tilesets = [target for target in targets if target.type == "tiled"]
     plans = manifest.plan(
-        [(target, EXPORTERS[target.type](chosen, images, target)) for target, chosen in zip(project.exports, selected)]
+        [(target, EXPORTERS[target.type](chosen, images, target)) for target, chosen in zip(targets, selected)]
     )
+    if not args.check:
+        for target in tilesets:
+            tilelock.check_not_lost(target)
     if args.check:
+        for target in tilesets:
+            problems += tilelock.compare(target, target.numbers)
         problems += manifest.compare(plans)
     elif args.adopt != []:
         manifest.check_ownership(plans, adopt_ids)
@@ -297,6 +313,9 @@ def _build(args: argparse.Namespace) -> int:
     if not args.check:
         # Read before the build makes them owned. Any that passed the check is adopted.
         adopted = [item.directory / name for item in plans for name in item.unowned]
+        # The numbers go first: once a tileset is written, a map may use them.
+        for target in tilesets:
+            tilelock.write(target, target.numbers)
         manifest.apply(plans)
         for path in adopted:
             print(f"adopted {_from_cwd(path, project.root)}")

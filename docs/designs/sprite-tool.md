@@ -27,6 +27,9 @@
   `preview --tint` and `--tint-mode`, a sprite's declared `tints`, their
   export in the indexes, E110 and W010 (requirements R47 to R57, criteria
   A78 to A92).
+- **Amended:** 2026-12-23, for release 0.9.0, by
+  [tiled-export.md](tiled-export.md): the `tiled` export target, its lock file
+  of tile numbers, and E111.
 - **Status:** Ready for planning. No blocking questions; assumptions and
   non-blocking questions are listed in [section 8](#8-open-questions-and-assumptions).
 
@@ -87,7 +90,8 @@ one-shot generation is still cheaper than the setup.
 - An image editor, a GUI, or a watch mode.
 - Trimming frames to their opaque bounding box. Frames always export at full
   canvas size; that is what keeps proportions consistent.
-- Tilemap or level export, nine-slice metadata, collision shapes.
+- Tilemap or level export (the `tiled` target exports the tiles a map is drawn
+  with, and never a map), nine-slice metadata, collision shapes.
 - Rotation or advanced bin packing. Sprites are small and near-uniform.
 - Engines other than Godot 4 and Phaser. The loose-PNG target works anywhere.
 - Changing either game to consume the tool. That is separate work in each game repository.
@@ -551,6 +555,7 @@ with one summary line, for example `2 errors, 1 warning in 2 files`.
 | E108 | `over` names an unknown sprite, the sprite itself, a layer, or a sprite of another canvas class. |
 | E109 | A bad named point: a name not matching `[a-z0-9_]+`, a value that is not two integers, a pixel outside the canvas, a `[frame_points]` table naming a frame the sprite does not have, or `[points]`, `[frame_points]` or `[frame_points.<frame>]` that is not a table. The point is left out; the sprite still loads. |
 | E110 | A bad tint: `tints` that is not a table, a name not matching `[a-z0-9_]+`, a value that is neither a colour string nor a table, a colour that is not `#rrggbb`, `#rrggbbaa` or a palette key (`none` included), or a table with no `colour`, a key other than `colour` and `mode`, or a `mode` other than `multiply` or `fill`. The tint is left out; the sprite still loads. |
+| E111 | A sprite that a `tiled` target selects is not a whole number of tiles. |
 | E201 | Outline rule violated at a pixel. At most 10 per frame, then a count. In a sprite with `outline = "auto"`: `frame 'main': 'b' is on the canvas edge; with outline = "auto" keep the interior 1 pixel inside`. |
 | E202 | Grounded rule violated. |
 | E301 | PNG size does not match the canvas. |
@@ -686,6 +691,10 @@ target exports. Frames are always full canvas size.
   sheet.
 - The tool does not write `.import` files or `uid`s. Godot creates those on
   first import, and they belong to the game repository.
+
+**`tiled` — tileset for Tiled maps.** `<name>.png`, `<name>.tsj` and
+`<name>.tiles.json`, with tile numbers kept in `<name>.tiles.lock.json` beside
+the config. See [tiled-export.md](tiled-export.md).
 
 **Packing.** One shelf packer for both atlas targets:
 
@@ -859,12 +868,14 @@ src/sprite_tool/
   textview.py               # a frame as text, for `sprite show`
   importer.py               # PNG -> sprite file
   manifest.py               # manifest read/write, stale-file cleanup, ownership check
+  tilelock.py               # the tile numbers of a `tiled` target
   guide.py                  # text for `sprite guide`
   export/
     index.py                # bounds, and the index entry frames and godot share
     frames.py
     phaser.py
     godot.py
+    tiled.py
   templates/                # files written by `sprite init`
 examples/demo/              # a complete small project; also the golden-test fixture
 tests/

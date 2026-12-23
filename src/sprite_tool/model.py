@@ -159,6 +159,10 @@ class ExportTarget:
 
     canvases, include, exclude: which sprites the target exports
     (`export.select`). None for `canvases` or `include` is no restriction.
+    tile, columns, lock: for a `tiled` target, the tile size, the width of the
+    sheet in tiles, and the absolute path of the file of tile numbers.
+    numbers: the tiles in number order, None for a deleted one. The build
+    fills it in from the lock file (`tilelock`).
     """
 
     type: str
@@ -169,6 +173,10 @@ class ExportTarget:
     canvases: frozenset[str] | None = None
     include: tuple[str, ...] | None = None
     exclude: tuple[str, ...] = ()
+    tile: tuple[int, int] = (0, 0)
+    columns: int = 0
+    lock: Path = Path()
+    numbers: tuple[str | None, ...] = ()
 
 
 @dataclass(frozen=True)

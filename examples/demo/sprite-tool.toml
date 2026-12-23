@@ -35,3 +35,11 @@ type = "godot"
 out = "out/godot"
 name = "atlas"
 res_path = "res://sprites"
+
+[[export]]
+type = "tiled"
+out = "out/tiled"
+name = "demo"
+tile = [16, 16]
+columns = 8
+canvases = ["tile", "unit"]

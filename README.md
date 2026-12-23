@@ -39,7 +39,8 @@ version control as reviewable text and the exported files to be reproducible.
 
 It is not a drawing program. It has no GUI, no drawing helpers beyond the
 automatic outline, no watch mode,
-no frame trimming or rotation in the packer, no tilemap export, and no engines
+no frame trimming or rotation in the packer, no map editing or export (the
+`tiled` target exports tiles, and the map is drawn in Tiled), and no engines
 other than Godot 4 and Phaser. If the art is drawn in Aseprite or similar,
 export from there instead; `sprite import` is for bringing a few existing PNGs
 in, not for a round-trip workflow.
@@ -53,22 +54,22 @@ With [uv](https://docs.astral.sh/uv/), which fetches Python 3.11 or later if
 it is missing:
 
 ```sh
-uv tool install git+https://github.com/ginstrom/sprite-tool@v0.8.0
+uv tool install git+https://github.com/ginstrom/sprite-tool@v0.9.0
 sprite --version         # sprite 0.8.0
 ```
 
 Name a tag, as above, so that everyone on a game builds the same files; leave
-`@v0.8.0` off to follow `main`. To move to a newer release, run the command
+`@v0.9.0` off to follow `main`. To move to a newer release, run the command
 again with the new tag and `--force`. The tool is not on PyPI.
 
 Other ways to run it:
 
 ```sh
 # without installing, for example in CI
-uvx --from git+https://github.com/ginstrom/sprite-tool@v0.8.0 sprite build --check
+uvx --from git+https://github.com/ginstrom/sprite-tool@v0.9.0 sprite build --check
 
 # with pipx
-pipx install git+https://github.com/ginstrom/sprite-tool@v0.8.0
+pipx install git+https://github.com/ginstrom/sprite-tool@v0.9.0
 ```
 
 Install it as a tool, as above, and not as a dependency of a Python game. It
@@ -103,7 +104,7 @@ sprite init art          # the art project, in a directory of the game repositor
 
   ```yaml
   - uses: astral-sh/setup-uv@v6
-  - run: uvx --from git+https://github.com/ginstrom/sprite-tool@v0.8.0 sprite build --check --project art
+  - run: uvx --from git+https://github.com/ginstrom/sprite-tool@v0.9.0 sprite build --check --project art
   ```
 
 ## Quick start
@@ -392,6 +393,12 @@ type = "godot"
 out = "../game/assets/sprites"
 name = "atlas"
 res_path = "res://assets/sprites"
+
+[[export]]
+type = "tiled"
+out = "../game/assets/tiles"
+name = "office"
+tile = [16, 16]
 ```
 
 `phaser` and `godot` pack every sprite, whatever its canvas size, into one
@@ -512,6 +519,53 @@ nothing, but saving rewrites it in Godot's own form (new resource ids, no
 put it back. Godot's `<name>.png.import` file is Godot's own; the tool leaves
 it alone, and it is committed as usual.
 
+### `tiled`
+
+A tileset for maps drawn in [Tiled](https://www.mapeditor.org/), or for any
+renderer that reads its maps. A map refers to a tile by its position in the
+sheet, so here a tile's position never changes.
+
+```toml
+[[export]]
+type = "tiled"
+out = "../game/assets/tiles"
+name = "office"              # default: tiles
+tile = [16, 16]              # required
+columns = 16                 # default: 16
+canvases = ["tile", "prop2x2"]
+```
+
+It writes `<name>.png`, a grid of tiles with no padding, `<name>.tsj`, a
+Tiled JSON tileset, and `<name>.tiles.json`, which has each frame's tile
+numbers by row, so that code need not hard-code them:
+
+```json
+{
+  "sprites": {
+    "desk": { "frames": { "main": [[0, 1], [2, 3]] }, "size": [2, 2] }
+  },
+  "tile": [16, 16]
+}
+```
+
+A sprite larger than a tile is cut into tiles. One that is not a whole number
+of tiles is an error (`E111`). The numbers count from 0; in a map, add the
+tileset's `firstgid`.
+
+**Commit the lock file.** The build keeps the numbers in
+`<name>.tiles.lock.json`, beside `sprite-tool.toml`. It lists the tiles in
+number order. New tiles go at the end, and a deleted tile leaves a `null`
+whose number is not used again. Renaming a sprite is deleting it and adding
+another, so maps that use it need redrawing there. So does one the target no
+longer selects, or that gets `build = false`. Changing `columns` moves tiles in
+the image and leaves their numbers alone; Tiled and the renderer must then read
+the new `.tsj`.
+
+`sprite build --check` fails when the lock file is missing or out of date. If
+it is missing and the tileset is not, `sprite build` stops rather than number
+the tiles afresh. When two branches both add tiles, the lock file conflicts:
+keep the list from the branch whose maps are already in use, then build again.
+
 ## Safe writes: the manifest and `--adopt`
 
 Each output directory gets a `.sprite-tool-manifest.json` listing the files
@@ -629,6 +683,11 @@ changes. The new `sprite preview` options are all opt-in. Use `--open` to
 view previews, or add `--transparent`, `--size` and `--max-kib` to `--anim`
 to prepare a GIF for upload.
 
+## Upgrading from 0.8.0
+
+Projects load, check and build unchanged, and no generated file changes. The
+`tiled` target is new; a config that uses it is an error on 0.8.0.
+
 ## More
 
 - [docs/designs/sprite-tool.md](docs/designs/sprite-tool.md) is the design:
@@ -641,8 +700,10 @@ to prepare a GIF for upload.
   [docs/designs/layers-animation-and-export-selection.md](docs/designs/layers-animation-and-export-selection.md)
   of what 0.5.0 added,
   [docs/designs/points-and-effect-sprites.md](docs/designs/points-and-effect-sprites.md)
-  of what 0.6.0 added, and [docs/designs/tints.md](docs/designs/tints.md) of
-  what 0.7.0 added.
+  of what 0.6.0 added,
+  [docs/designs/tints.md](docs/designs/tints.md) of what 0.7.0 added, and
+  [docs/designs/tiled-export.md](docs/designs/tiled-export.md) of what 0.9.0
+  added.
 - [AGENTS.md](AGENTS.md) covers working on the tool itself.
 
 MIT licence.

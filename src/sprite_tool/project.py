@@ -15,7 +15,7 @@ from typing import Any
 from .model import Canvas, Color, ExportTarget, PreviewConfig, Problem, Project
 
 CONFIG_NAME = "sprite-tool.toml"
-EXPORT_TYPES = ("frames", "phaser", "godot")
+EXPORT_TYPES = ("frames", "phaser", "godot", "tiled")
 ATLAS_TYPES = ("phaser", "godot")
 
 DEFAULT_PALETTE = "palette.toml"
@@ -25,6 +25,10 @@ DEFAULT_ATLAS_NAME = "atlas"
 # The JSON index of a `frames` target.
 DEFAULT_INDEX_NAME = "sprites"
 DEFAULT_PADDING = 1
+DEFAULT_TILESET_NAME = "tiles"
+DEFAULT_COLUMNS = 16
+# `<name>` and this, beside the config, holds a `tiled` target's tile numbers.
+LOCK_SUFFIX = ".tiles.lock.json"
 
 _HEX_RE = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
 _TOML_POSITION_RE = re.compile(r"at line (\d+), column (\d+)")
@@ -233,7 +237,17 @@ def _load_preview(table: Any) -> PreviewConfig:
 def _load_exports(raw: Any, root: Path, canvases: dict[str, Canvas]) -> tuple[ExportTarget, ...]:
     if not isinstance(raw, list) or not all(isinstance(table, dict) for table in raw):
         raise ConfigError(f"{CONFIG_NAME}: export must be an array of [[export]] tables")
-    return tuple(_load_export(index, table, root, canvases) for index, table in enumerate(raw, start=1))
+    targets = tuple(_load_export(index, table, root, canvases) for index, table in enumerate(raw, start=1))
+    tilesets: set[str | None] = set()
+    for index, target in enumerate(targets, start=1):
+        if target.type == "tiled":
+            if target.name in tilesets:
+                raise ConfigError(
+                    f"{CONFIG_NAME}: export {index}: another tiled target is named {target.name!r};"
+                    " each needs its own name, which its lock file has too"
+                )
+            tilesets.add(target.name)
+    return targets
 
 
 def _strings(table: dict[str, Any], key: str, where: str, may_be_empty: bool = False) -> tuple[str, ...] | None:
@@ -250,7 +264,7 @@ def _strings(table: dict[str, Any], key: str, where: str, may_be_empty: bool = F
 
 def _load_export(index: int, table: dict[str, Any], root: Path, canvases: dict[str, Canvas]) -> ExportTarget:
     where = f"export {index}: "
-    _reject_unknown(table, ("type", "out", "name", "res_path", "padding", "canvases", "include", "exclude"), where)
+    _reject_unknown(table, ("type", "out", "name", "res_path", "padding", "tile", "columns", "canvases", "include", "exclude"), where)
 
     kind = table.get("type")
     if kind not in EXPORT_TYPES:
@@ -259,8 +273,13 @@ def _load_export(index: int, table: dict[str, Any], root: Path, canvases: dict[s
             raise ConfigError(f"{CONFIG_NAME}: {where}type is required (one of {expected})")
         raise ConfigError(f"{CONFIG_NAME}: {where}unknown type {kind!r} (expected one of {expected})")
 
-    allowed = {"frames": ("name",), "phaser": ("name", "padding"), "godot": ("name", "res_path", "padding")}[kind]
-    for key in ("name", "res_path", "padding"):
+    allowed = {
+        "frames": ("name",),
+        "phaser": ("name", "padding"),
+        "godot": ("name", "res_path", "padding"),
+        "tiled": ("name", "tile", "columns"),
+    }[kind]
+    for key in ("name", "res_path", "padding", "tile", "columns"):
         if key in table and key not in allowed:
             raise ConfigError(f"{CONFIG_NAME}: {where}{key} is not used by type {kind!r}")
 
@@ -268,7 +287,8 @@ def _load_export(index: int, table: dict[str, Any], root: Path, canvases: dict[s
     if not isinstance(out, str) or not out:
         raise ConfigError(f"{CONFIG_NAME}: {where}out is required and must be a path string")
 
-    name = table.get("name", DEFAULT_ATLAS_NAME if kind in ATLAS_TYPES else DEFAULT_INDEX_NAME)
+    default_name = {"frames": DEFAULT_INDEX_NAME, "tiled": DEFAULT_TILESET_NAME}.get(kind, DEFAULT_ATLAS_NAME)
+    name = table.get("name", default_name)
     if not isinstance(name, str) or not name:
         raise ConfigError(f"{CONFIG_NAME}: {where}name must be a non-empty string")
     padding = _int_at_least(table, "padding", 0, DEFAULT_PADDING, where) if kind in ATLAS_TYPES else 0
@@ -278,6 +298,16 @@ def _load_export(index: int, table: dict[str, Any], root: Path, canvases: dict[s
         res_path = table.get("res_path")
         if not isinstance(res_path, str) or not res_path:
             raise ConfigError(f"{CONFIG_NAME}: {where}res_path is required for type 'godot'")
+
+    tile, columns, lock = (0, 0), 0, Path()
+    if kind == "tiled":
+        tile = _int_pair(table, "tile", where)
+        if min(tile) < 1:
+            raise ConfigError(f"{CONFIG_NAME}: {where}tile must be two positive integers")
+        columns = _int_at_least(table, "columns", 1, DEFAULT_COLUMNS, where)
+        if "/" in name or "\\" in name:
+            raise ConfigError(f"{CONFIG_NAME}: {where}name must be a file name, not a path")
+        lock = root / f"{name}{LOCK_SUFFIX}"
 
     classes = _strings(table, "canvases", where)
     for canvas in classes or ():
@@ -296,6 +326,9 @@ def _load_export(index: int, table: dict[str, Any], root: Path, canvases: dict[s
         canvases=None if classes is None else frozenset(classes),
         include=_strings(table, "include", where),
         exclude=_strings(table, "exclude", where, may_be_empty=True) or (),
+        tile=tile,
+        columns=columns,
+        lock=lock,
     )
 
 

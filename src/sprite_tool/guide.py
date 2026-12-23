@@ -237,6 +237,11 @@ def _files(target: ExportTarget) -> str:
             f"{name}.png, {name}.json, {name}.anims.json; frames are named <id>/<frame>, "
             f"animations <id>/<anim>; {name} is the texture key"
         )
+    elif target.type == "tiled":
+        files = (
+            f"{name}.png, {name}.tsj (a Tiled tileset), {name}.tiles.json (tile numbers by frame); "
+            f"commit {target.lock.name}, never edit it"
+        )
     else:
         files = f"{name}.png, {name}.json (the index), one <id>.tres per sprite"
     selection = _selection(target)

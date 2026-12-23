@@ -14,7 +14,7 @@ REPO = Path(__file__).parent.parent
 DEMO = REPO / "examples" / "demo"
 GOLDEN = Path(__file__).parent / "golden"
 
-TARGETS = ["frames", "godot", "phaser"]
+TARGETS = ["frames", "godot", "phaser", "tiled"]
 
 # The design's target is 2 seconds on a laptop; the bound allows for a slow machine.
 SPEED_SPRITES = 200
@@ -57,7 +57,7 @@ def built(tmp_path: Path) -> Path:
     return root / "out"
 
 
-def test_golden_holds_the_three_targets():
+def test_golden_holds_every_target():
     assert sorted(path.name for path in GOLDEN.iterdir()) == TARGETS
 
 
@@ -66,7 +66,7 @@ def test_build_check_passes_against_the_golden_files(tmp_path, capsys):
     shutil.copytree(GOLDEN, root / "out")
 
     assert build(root, "--check") == 0
-    assert capsys.readouterr().out == "up to date: 8 sprites, 14 frames, 3 targets\n"
+    assert capsys.readouterr().out == "up to date: 8 sprites, 14 frames, 4 targets\n"
 
 
 def test_a_fresh_build_of_the_demo_is_the_golden_files_byte_for_byte(built):
@@ -81,7 +81,7 @@ def test_a8_two_copies_of_the_demo_build_to_identical_bytes(tmp_path):
     assert build(second) == 0
 
     assert tree(first / "out") == tree(second / "out")
-    assert len(tree(first / "out")) == 35
+    assert len(tree(first / "out")) == 39
 
 
 def test_a8_a_second_build_in_place_changes_no_byte(built):
@@ -109,7 +109,7 @@ def test_a14_unit_and_tile_are_in_one_sheet_at_their_own_sizes(built):
 
 def test_golden_text_files_hold_no_path_timestamp_or_tool_version():
     texts = {name: data.decode("utf-8") for name, data in tree(GOLDEN).items() if not name.endswith(".png")}
-    assert len(texts) == 15
+    assert len(texts) == 18
     tool_version = version("sprite-tool")
     forbidden = [
         re.compile(r"(?<![:/\w])/\w"),  # an absolute POSIX path (`res://` is not one)
@@ -131,7 +131,7 @@ def test_golden_text_files_hold_no_path_timestamp_or_tool_version():
 
 def test_golden_pngs_hold_only_image_data():
     pngs = {name: data for name, data in tree(GOLDEN).items() if name.endswith(".png")}
-    assert len(pngs) == 20
+    assert len(pngs) == 21
     for name, data in pngs.items():
         assert chunk_types(data) == ["IHDR", "IDAT", "IEND"], name
 
@@ -151,7 +151,7 @@ def test_q5_two_hundred_sprites_build_within_the_time_bound(tmp_path, capsys):
     seconds = time.perf_counter() - started
 
     assert status == 0
-    assert capsys.readouterr().out == f"built: {SPEED_SPRITES} sprites, {SPEED_SPRITES} frames, 3 targets\n"
+    assert capsys.readouterr().out == f"built: {SPEED_SPRITES} sprites, {SPEED_SPRITES} frames, 4 targets\n"
     assert len(list((root / "out" / "godot").glob("*.tres"))) == SPEED_SPRITES
     print(f"built {SPEED_SPRITES} sprites in {seconds:.3f} s")
     assert seconds < SPEED_BOUND_SECONDS

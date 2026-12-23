@@ -10,7 +10,7 @@ from PIL import Image
 
 from sprite_tool.model import ExportTarget, Sprite
 
-from . import frames, godot, phaser
+from . import frames, godot, phaser, tiled
 
 # Maps a path relative to `target.out` to the content of that file.
 Exporter = Callable[
@@ -22,6 +22,7 @@ EXPORTERS: dict[str, Exporter] = {
     "frames": frames.export,
     "godot": godot.export,
     "phaser": phaser.export,
+    "tiled": tiled.export,
 }
 
 

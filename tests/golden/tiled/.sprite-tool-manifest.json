@@ -1,0 +1,10 @@
+{
+  "targets": {
+    "tiled:demo": [
+      "demo.png",
+      "demo.tiles.json",
+      "demo.tsj"
+    ]
+  },
+  "version": 1
+}

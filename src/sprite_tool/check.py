@@ -22,7 +22,7 @@ MAX_E302_PER_FILE = 10
 
 
 def run(project: Project, sprites: Sequence[Sprite]) -> list[Problem]:
-    """E003, E106, E108, E201, E202, W001 to W005, W007, W009 and W010 for the loaded sprites.
+    """E003, E106, E108, E111, E201, E202, W001 to W005, W007, W009 and W010 for the loaded sprites.
 
     A variant gets only E003 and E201, so that a fault in its base sprite is
     not reported again for each variant. W006 and W008 are the parser's.
@@ -31,6 +31,7 @@ def run(project: Project, sprites: Sequence[Sprite]) -> list[Problem]:
     problems += _duplicate_ids(project, sprites)
     problems += _file_name_clashes(sprites)
     problems += _selection_problems(project, sprites)
+    problems += _tile_size_problems(project, sprites)
     by_id = _by_id(sprites)
     originals = {(sprite.source, sprite.id): sprite for sprite in sprites if sprite.variant_of is None}
     for sprite in sprites:
@@ -194,6 +195,25 @@ def _selection_problems(project: Project, sprites: Sequence[Sprite]) -> list[Pro
             if sprite.id not in exported:
                 message = f"sprite {sprite.id!r} is in no export target; set build = false if that is meant"
                 problems.append(Problem(sprite.source, 0, 0, "W005", message))
+    return problems
+
+
+def _tile_size_problems(project: Project, sprites: Sequence[Sprite]) -> list[Problem]:
+    """E111 for a sprite that a `tiled` target cannot cut into whole tiles."""
+    problems = []
+    built = [sprite for sprite in sprites if is_built(sprite)]
+    for number, target in enumerate(project.exports, start=1):
+        if target.type != "tiled":
+            continue
+        width, height = target.tile
+        for sprite in select(built, target):
+            canvas = sprite.canvas
+            if canvas.width % width or canvas.height % height:
+                message = (
+                    f"sprite {sprite.id!r} is {canvas.width}x{canvas.height}, not a whole number of"
+                    f" {width}x{height} tiles for export {number} (tiled)"
+                )
+                problems.append(Problem(sprite.source, 0, 0, "E111", message))
     return problems
 
 
