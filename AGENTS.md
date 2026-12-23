@@ -84,8 +84,9 @@ fails when a fresh build of the demo differs from it by a byte.
 - When the change is intended (new demo art, an exporter change), run
   `make golden`, read `git diff tests/golden`, and commit it with the change
   that caused it.
-- PNG bytes depend on the Pillow version, which is why the pin is to one minor
-  release. Changing the pin means running `make golden` and committing the
+- PNG bytes depend on the Pillow version and on the platform's zlib, so
+  `build --check` compares PNGs by their pixels. The version is why the pin is
+  to one minor release. Changing the pin means running `make golden` and committing the
   result in the same commit.
 - `examples/demo/out/` is where the demo builds to. It is ignored by git and
   is not what the tests compare against.

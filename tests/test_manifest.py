@@ -1,8 +1,10 @@
 import json
 import os
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from sprite_tool import manifest
 from sprite_tool.manifest import MANIFEST_NAME
@@ -368,3 +370,35 @@ def test_compare_ignores_files_the_tool_does_not_own(tmp_path):
     build(tmp_path, {"a.png": b"A"})
     (tmp_path / "notes.txt").write_text("mine")
     assert compare(tmp_path, {"a.png": b"A"}) == []
+
+
+def png(color, compress_level):
+    buffer = BytesIO()
+    Image.new("RGBA", (8, 8), color).save(buffer, format="PNG", compress_level=compress_level)
+    return buffer.getvalue()
+
+
+def test_a_png_compressed_differently_is_not_stale_and_is_left_alone(tmp_path):
+    mac, linux = png("red", 0), png("red", 9)
+    assert mac != linux
+    build(tmp_path, {"a.png": mac})
+
+    assert compare(tmp_path, {"a.png": linux}) == []
+    build(tmp_path, {"a.png": linux})
+    assert (tmp_path / "a.png").read_bytes() == mac
+
+
+def test_a_png_with_one_changed_pixel_is_stale(tmp_path):
+    build(tmp_path, {"a.png": png("red", 9)})
+    with Image.open(tmp_path / "a.png") as image:
+        image.putpixel((7, 7), (255, 0, 1, 255))
+        buffer = BytesIO()
+        image.save(buffer, format="PNG", compress_level=9)
+    assert compare(tmp_path, {"a.png": buffer.getvalue()}) == [("a.png", "E401", "stale")]
+
+
+def test_a_damaged_png_is_stale(tmp_path):
+    content = png("red", 9)
+    build(tmp_path, {"a.png": content})
+    (tmp_path / "a.png").write_bytes(content[:40])
+    assert compare(tmp_path, {"a.png": content}) == [("a.png", "E401", "stale")]

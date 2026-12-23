@@ -54,22 +54,22 @@ With [uv](https://docs.astral.sh/uv/), which fetches Python 3.11 or later if
 it is missing:
 
 ```sh
-uv tool install git+https://github.com/ginstrom/sprite-tool@v0.9.0
+uv tool install git+https://github.com/ginstrom/sprite-tool@v0.9.1
 sprite --version         # sprite 0.8.0
 ```
 
 Name a tag, as above, so that everyone on a game builds the same files; leave
-`@v0.9.0` off to follow `main`. To move to a newer release, run the command
+`@v0.9.1` off to follow `main`. To move to a newer release, run the command
 again with the new tag and `--force`. The tool is not on PyPI.
 
 Other ways to run it:
 
 ```sh
 # without installing, for example in CI
-uvx --from git+https://github.com/ginstrom/sprite-tool@v0.9.0 sprite build --check
+uvx --from git+https://github.com/ginstrom/sprite-tool@v0.9.1 sprite build --check
 
 # with pipx
-pipx install git+https://github.com/ginstrom/sprite-tool@v0.9.0
+pipx install git+https://github.com/ginstrom/sprite-tool@v0.9.1
 ```
 
 Install it as a tool, as above, and not as a dependency of a Python game. It
@@ -104,7 +104,7 @@ sprite init art          # the art project, in a directory of the game repositor
 
   ```yaml
   - uses: astral-sh/setup-uv@v6
-  - run: uvx --from git+https://github.com/ginstrom/sprite-tool@v0.9.0 sprite build --check --project art
+  - run: uvx --from git+https://github.com/ginstrom/sprite-tool@v0.9.1 sprite build --check --project art
   ```
 
 ## Quick start
@@ -603,7 +603,9 @@ Exported files are meant to be committed to the game repository, so the game
 builds without this tool installed. The same sources always give
 byte-identical files, which makes `sprite build --check` a reliable guard: it
 writes nothing, and exits 1 with one `E401` line per file that is missing,
-stale or no longer generated. Add it to the game's checks:
+stale or no longer generated. PNGs are compared by their pixels, because
+macOS and Linux compress the same picture differently. Add it to the game's
+checks:
 
 ```make
 check:

@@ -6,8 +6,11 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path, PurePosixPath
 from typing import Any
+
+from PIL import Image
 
 from sprite_tool.model import ExportTarget, Problem
 from sprite_tool.project import ConfigError
@@ -140,7 +143,22 @@ def compare(plans: Sequence[Plan]) -> list[Problem]:
 
 
 def _holds(path: Path, content: bytes) -> bool:
-    return path.is_file() and path.read_bytes() == content
+    """Whether a file is what a build would write. PNGs match on their picture:
+    the same Pillow release compresses it differently on macOS and Linux."""
+    if not path.is_file():
+        return False
+    found = path.read_bytes()
+    return found == content or (path.suffix == ".png" and _same_picture(found, content))
+
+
+def _same_picture(a: bytes, b: bytes) -> bool:
+    try:
+        with Image.open(BytesIO(a)) as first, Image.open(BytesIO(b)) as second:
+            return (first.format, first.mode, first.size, first.info, first.tobytes()) == (
+                second.format, second.mode, second.size, second.info, second.tobytes()
+            )
+    except (OSError, SyntaxError, ValueError):
+        return False
 
 
 def _read_owned(directory: Path) -> frozenset[str]:
